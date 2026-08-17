@@ -4,7 +4,17 @@
 ***
 
 ## Description
-Run the python script to simulate the boids. Configurations are on lines 9-21.
+Run the python script to simulate the boids. Tuning constants are at the top of `boids.py`.
+
+The flock size and the number of predators can be set from the command line:
+
+```bash
+python3 boids.py --boids 150 --predators 2
+```
+
+Predators (red, larger) chase the nearest boid they can see; boids steer away from any
+predator within `FLEE_RANGE`. The defaults come from `NUM_BOIDS` and `NUM_PREDATORS`;
+pass `--predators 0` for the original predator-free flocking.
 
 ## Badges
 On some READMEs, you may see small images that convey metadata, such as whether or not all the tests are passing for the project. You can use Shields to add some to your README. Many services also have instructions for adding a badge.
