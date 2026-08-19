@@ -1,5 +1,26 @@
 # swarm_intel
 
+Boids are an artificial life model of flocking, published by Craig Reynolds in 1987 as
+"Flocks, Herds, and Schools: A Distributed Behavioral Model" (SIGGRAPH '87). The name is
+short for "bird-oid object". Each boid is an independent agent that steers by three local
+rules:
+
+- **Separation** — steer away from crowding neighbors (`avoid_others`)
+- **Alignment** — match the average heading and speed of neighbors (`match_velocity`)
+- **Cohesion** — steer toward the average position of neighbors (`fly_towards_center`)
+
+**Boids are a decentralized swarm.** There is no leader, no flock plan, and no global
+controller: nothing in the model represents "the flock" at all. Every boid reacts only to
+the neighbors inside its own perception radius (`VISUAL_RANGE`), and the flock is an
+emergent property of those local interactions rather than something any agent computes.
+This is why the flock degrades gracefully — it splits around obstacles and reforms, with
+no single point of failure. Real flocks are local in the same way, though not identically:
+work on starling murmurations found that a bird interacts with roughly its seven nearest
+neighbors regardless of how far away they are, rather than with everything inside a fixed
+radius as modeled here.
+
+The same holds for the behaviors added here: fleeing a predator and perching are decided
+by each boid from what it can see locally, not coordinated across the flock.
 
 ***
 
