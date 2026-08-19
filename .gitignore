@@ -1,0 +1,9 @@
+# Windows download artifacts (WSL)
+*:Zone.Identifier
+
+# Python
+__pycache__/
+*.pyc
+
+# Project briefs: kept local, not committed
+*BRIEF*.md
