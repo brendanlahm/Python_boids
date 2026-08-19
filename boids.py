@@ -32,6 +32,12 @@ CHASE_FACTOR = 0.02
 FLEE_RANGE = 150
 FLEE_FACTOR = 4
 
+GROUND_MARGIN = 20 # How close to the bottom edge counts as the ground
+GROUND_APPROACH_MARGIN = 80 # Gentle lift above the ground, so only stragglers land
+PERCH_TIME_MIN = 90 # Frames spent resting, i.e. 1.5s at 60fps
+PERCH_TIME_MAX = 420
+TAKEOFF_SPEED = 8
+
 
 class Boid:
     def __init__(self, width, height):
@@ -40,6 +46,11 @@ class Boid:
         self.dx = random.random() * 10 - 5
         self.dy = random.random() * 10 - 5
         self.history = []
+        self.perch_timer = 0
+
+    @property
+    def perched(self):
+        return self.perch_timer > 0
 
 
 class Predator(Boid):
@@ -50,14 +61,15 @@ def distance(boid1, boid2):
     return math.sqrt((boid1.x - boid2.x) ** 2 + (boid1.y - boid2.y) ** 2)
 
 
-def keep_within_bounds(boid, width, height, turn_factor=TURN_FACTOR):
+def keep_within_bounds(boid, width, height, turn_factor=TURN_FACTOR,
+                       bottom_margin=MARGIN):
     if boid.x < MARGIN:
         boid.dx += turn_factor
     if boid.x > width - MARGIN:
         boid.dx -= turn_factor
     if boid.y < MARGIN:
         boid.dy += turn_factor
-    if boid.y > height - MARGIN:
+    if bottom_margin and boid.y > height - bottom_margin:
         boid.dy -= turn_factor
 
 
@@ -127,6 +139,36 @@ def avoid_predators(boid, predators):
     boid.dy += move_y * FLEE_FACTOR
 
 
+def start_perching(boid):
+    """Settle a boid that has touched down for a random rest."""
+    boid.dy = 0
+    # dx is left alone: the boid does not move while perched, but drawing uses
+    # it, so the bird keeps facing the way it came in.
+    boid.perch_timer = random.randint(PERCH_TIME_MIN, PERCH_TIME_MAX)
+
+
+def has_room_to_land(boid, boids):
+    """Boids will not land on top of a bird that is already perched."""
+    for other in boids:
+        if other is not boid and other.perched:
+            if distance(boid, other) < MIN_DISTANCE:
+                return False
+    return True
+
+
+def take_off(boid):
+    boid.perch_timer = 0
+    boid.dy = -TAKEOFF_SPEED
+
+
+def rest_on_ground(boid, predators):
+    """Count down a perched boid's rest, cutting it short if a predator nears."""
+    boid.perch_timer -= 1
+    startled = any(distance(boid, predator) < FLEE_RANGE for predator in predators)
+    if startled or not boid.perched:
+        take_off(boid)
+
+
 def chase_boids(predator, boids):
     """Steer the predator towards the closest boid it can see."""
     target = None
@@ -167,6 +209,63 @@ def draw_boid(surface, boid, color=BOID_COLOR, size=BOID_SIZE):
 
     if DRAW_TRAIL and boid.history:
         pygame.draw.lines(surface, color, False, boid.history)
+
+
+def update(boids, predators, width, height):
+    """Advance the simulation by one frame."""
+    ground = height - GROUND_MARGIN
+    # Perched boids are landmarks, not flockmates: they steer nobody.
+    flying = [boid for boid in boids if not boid.perched]
+
+    for boid in boids:
+        if boid.perched:
+            boid.y = ground # The window may have been resized under it
+            rest_on_ground(boid, predators)
+            if boid.perched:
+                continue
+
+        fly_towards_center(boid, flying)
+        avoid_others(boid, boids)
+        match_velocity(boid, flying)
+        avoid_predators(boid, predators)
+        limit_speed(boid)
+        # A softer bound than the other edges, so boids that drop low can still
+        # reach the ground and perch instead of always being turned away.
+        keep_within_bounds(boid, width, height,
+                           bottom_margin=GROUND_APPROACH_MARGIN)
+
+        boid.x += boid.dx
+        boid.y += boid.dy
+
+        if boid.y >= ground and boid.dy > 0:
+            boid.y = ground
+            if has_room_to_land(boid, boids):
+                start_perching(boid)
+            else:
+                take_off(boid) # The spot is taken, so come round again
+
+        boid.history.append((boid.x, boid.y))
+        boid.history = boid.history[-HISTORY_LENGTH:]
+
+    for predator in predators:
+        chase_boids(predator, boids)
+        avoid_others(predator, predators)
+        limit_speed(predator, PREDATOR_SPEED_LIMIT)
+        keep_within_bounds(predator, width, height, PREDATOR_TURN_FACTOR)
+
+        predator.x += predator.dx
+        predator.y += predator.dy
+        predator.history.append((predator.x, predator.y))
+        predator.history = predator.history[-HISTORY_LENGTH:]
+
+
+def draw_scene(surface, boids, predators):
+    surface.fill(BACKGROUND_COLOR)
+    for boid in boids:
+        draw_boid(surface, boid)
+    for predator in predators:
+        draw_boid(surface, predator, PREDATOR_COLOR, PREDATOR_SIZE)
+    pygame.display.flip()
 
 
 def init_boids(width, height, num_boids=NUM_BOIDS):
@@ -230,36 +329,8 @@ def main():
                 width, height = event.w, event.h
                 screen = pygame.display.set_mode((width, height), pygame.RESIZABLE)
 
-        for boid in boids:
-            fly_towards_center(boid, boids)
-            avoid_others(boid, boids)
-            match_velocity(boid, boids)
-            avoid_predators(boid, predators)
-            limit_speed(boid)
-            keep_within_bounds(boid, width, height)
-
-            boid.x += boid.dx
-            boid.y += boid.dy
-            boid.history.append((boid.x, boid.y))
-            boid.history = boid.history[-HISTORY_LENGTH:]
-
-        for predator in predators:
-            chase_boids(predator, boids)
-            avoid_others(predator, predators)
-            limit_speed(predator, PREDATOR_SPEED_LIMIT)
-            keep_within_bounds(predator, width, height, PREDATOR_TURN_FACTOR)
-
-            predator.x += predator.dx
-            predator.y += predator.dy
-            predator.history.append((predator.x, predator.y))
-            predator.history = predator.history[-HISTORY_LENGTH:]
-
-        screen.fill(BACKGROUND_COLOR)
-        for boid in boids:
-            draw_boid(screen, boid)
-        for predator in predators:
-            draw_boid(screen, predator, PREDATOR_COLOR, PREDATOR_SIZE)
-        pygame.display.flip()
+        update(boids, predators, width, height)
+        draw_scene(screen, boids, predators)
 
         clock.tick(60)
 

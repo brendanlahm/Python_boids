@@ -16,6 +16,12 @@ Predators (red, larger) chase the nearest boid they can see; boids steer away fr
 predator within `FLEE_RANGE`. The defaults come from `NUM_BOIDS` and `NUM_PREDATORS`;
 pass `--predators 0` for the original predator-free flocking.
 
+Boids that drift down to the bottom of the screen perch: they land on the ground, sit
+still for a random spell (`PERCH_TIME_MIN` to `PERCH_TIME_MAX` frames), then take off and
+rejoin the flock. A perched boid does not influence the flock while it rests, will not
+land on top of another perched boid, and is startled back into the air early if a predator
+comes within `FLEE_RANGE`.
+
 ## Badges
 On some READMEs, you may see small images that convey metadata, such as whether or not all the tests are passing for the project. You can use Shields to add some to your README. Many services also have instructions for adding a badge.
 
