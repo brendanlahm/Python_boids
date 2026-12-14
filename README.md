@@ -1,4 +1,4 @@
-# swarm_intel
+# Python boids
 
 Boids are an artificial life model of flocking, published by Craig Reynolds in 1987 as
 "Flocks, Herds, and Schools: A Distributed Behavioral Model" (SIGGRAPH '87). The name is
